@@ -1,4 +1,5 @@
-package PACKAGE_NAME;
-
-public class NotUniqueNameException {
+public class NotUniqueNameException extends Exception {
+    public NotUniqueNameException(String message) {
+        super(message);
+    }
 }
