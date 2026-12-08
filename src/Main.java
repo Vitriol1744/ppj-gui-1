@@ -98,6 +98,8 @@ class MainWindow extends JFrame
 
         JTextField nameField = new JTextField(14);
         JButton createButton = new JButton("Utworz Dzial");
+        createButton.addActionListener(e -> createDepartment(nameField));
+        nameField.addActionListener(e -> createDepartment(nameField));
 
         panel.add(new JLabel("Nazwa:"));
         panel.add(nameField);
@@ -174,6 +176,46 @@ class MainWindow extends JFrame
         panel.add(new JLabel(title), BorderLayout.NORTH);
 
         return panel;
+    }
+
+    private void createDepartment(JTextField nameField)
+    {
+        String name = nameField.getText().trim();
+        if (name.isEmpty())
+        {
+            warning("createDepartment => name field is empty");
+            nameField.requestFocus();
+            return;
+        }
+
+        try {
+            DzialPracownikow department = DzialPracownikow.createDzial(name);
+
+            nameField.setText("");
+            refreshDepartments();
+            dzialList.setSelectedValue(department, true);
+
+            info("Successfully created new department => " + name);
+        } catch (NotUniqueNameException e)
+        {
+            error(e.getMessage());
+        }
+
+    }
+    private void refreshDepartments()
+    {
+        DzialPracownikow selected = dzialList.getSelectedValue();
+
+        dzialListModel.clear();
+        dzialCombo.removeAllItems();
+
+        DzialPracownikow.getAllDepartments().forEach((name, dept) -> {
+            dzialListModel.addElement(dept);
+            dzialCombo.addItem(dept);
+        });
+
+        if (selected != null)
+            dzialList.setSelectedValue(selected, false);
     }
 
     //TODO(v1tr10l7): Move logging to seperate singleton class

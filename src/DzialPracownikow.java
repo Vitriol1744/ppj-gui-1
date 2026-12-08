@@ -16,6 +16,11 @@ public class DzialPracownikow
         this.nazwa = nazwa;
         pracownicy = new ArrayList<Pracownik>();
     }
+
+    public static HashMap<String, DzialPracownikow> getAllDepartments()
+    {
+        return dzialy;
+    }
     public static DzialPracownikow createDzial(String nazwa) throws NotUniqueNameException {
         if (dzialy.containsKey(nazwa))
             throw new NotUniqueNameException("Nazwa działu nie jest unikalna!");
