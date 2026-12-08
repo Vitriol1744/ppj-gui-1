@@ -2,25 +2,53 @@ import com.sun.tools.javac.Main;
 
 import java.awt.*;
 import java.io.*;
+import java.util.Locale;
+import java.util.function.Function;
 import javax.swing.*;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
+import javax.swing.text.StyledDocument;
 
 // Main class
 class MainWindow extends JFrame
 {
+    private JMenuBar menuBar;
+    private JMenu menu;
+    private List menuItems;
     private JTabbedPane tabbedPane;
-    private JTextArea logArea;
+    private JTextPane logPane;
     private final JComboBox<DzialPracownikow> dzialCombo = new JComboBox<>();
     private final JComboBox<Pracownik> employeeCombo = new JComboBox<>();
+
+    enum LogLevel
+    {
+        TRACE,
+        INFO,
+        WARNING,
+        ERROR,
+    };
 
     public MainWindow()
     {
         super("System Zarządzania Pracownikami");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(800, 600);
+        setSize(900, 620);
 
         // Center the window
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(8, 8));
+
+        // Menu bar
+        menuBar = new JMenuBar();
+        menu = new JMenu("File");
+        //TODO(v1tr10l7): Action Listeners
+        menu.add(new JMenuItem("Save"));
+        menu.add(new JMenuItem("Load"));
+        menu.add(new JMenuItem("Exit"));
+        menuBar.add(menu);
+
+        super.setJMenuBar(menuBar);
 
         tabbedPane = new JTabbedPane();
         tabbedPane.addTab("Dzialy i Pracownicy", createDzialyPracownicyPanel());
@@ -30,16 +58,18 @@ class MainWindow extends JFrame
 
 
         //NOTE(v1tr10l7): Just for debugging
-        logArea = new JTextArea(8, 70);
-        logArea.setEditable(false);
+        logPane = new JTextPane();
+        logPane.setEditable(false);
         JPanel logPanel = new JPanel(new BorderLayout());
         logPanel.setBorder(BorderFactory.createTitledBorder("Console"));
-        logPanel.add(new JScrollPane(logArea), BorderLayout.CENTER);
+        logPanel.setPreferredSize(new Dimension(700, 140));
+        logPanel.add(new JScrollPane(logPane), BorderLayout.CENTER);
 
         add(tabbedPane, BorderLayout.CENTER);
         add(logPanel, BorderLayout.SOUTH);
+        trace("Logging available");
 
-        log("Application launched.");
+        info("Application launched.");
     }
 
     private JPanel createDzialyPracownicyPanel()
@@ -81,7 +111,7 @@ class MainWindow extends JFrame
         JTextField extraField = new JTextField();
         JButton createButton = new JButton("Dodaj Pracownika");
 
-        
+
         //FIXME(v1tr10l7): Doesn't render correctly
         panel.add(new JLabel("Imie:"));
         panel.add(nameField);
@@ -122,13 +152,90 @@ class MainWindow extends JFrame
         return panel;
     }
 
-    private void log(String message)
+    //TODO(v1tr10l7): Move logging to seperate singleton class
+    private void log(String message, Color fg, Color bg)
     {
         // Swing components are not thread safe and must always be updated on the EDT(Event Dispatch Thread)
         SwingUtilities.invokeLater(() -> {
-            logArea.append(message + "\n");
-            logArea.setCaretPosition(logArea.getDocument().getLength());
+            StyledDocument doc = logPane.getStyledDocument();
+            SimpleAttributeSet attrs = new SimpleAttributeSet();
+            if (fg != null)
+                StyleConstants.setForeground(attrs, fg);
+            if (bg != null)
+                StyleConstants.setBackground(attrs, bg);
+
+            try {
+                doc.insertString(doc.getLength(), message + "\n", attrs);
+                logPane.setCaretPosition(doc.getLength());
+            } catch (BadLocationException e) {
+                e.printStackTrace();
+            }
         });
+    }
+    private void log(String message, LogLevel level)
+    {
+        //TODO(v1tr10l7): Logging to file or stdio before pane is ready?
+        if (level == null)
+        {
+            log(message, null, null);
+            return;
+        }
+
+        Color levelFg;
+        Color levelBg = null;
+        switch (level)
+        {
+            case TRACE -> levelFg = Color.GREEN;
+            case INFO -> levelFg = Color.CYAN;
+            case WARNING -> levelFg = Color.ORANGE;
+            case ERROR -> levelFg = Color.RED;
+            default -> levelFg = null;
+        }
+
+        // helper lambda function to convert LogLevel enum to PascalCase string
+        Function<LogLevel, String> toPascalCase = lvl -> {
+
+            String lower = lvl.name().toLowerCase(Locale.ROOT);
+            return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+        };
+
+        String formattedLevel = "[" + toPascalCase.apply(level) + "]";
+        SwingUtilities.invokeLater(() -> {
+            StyledDocument doc = logPane.getStyledDocument();
+            SimpleAttributeSet levelAttrs = new SimpleAttributeSet();
+            if (levelFg != null)
+                StyleConstants.setForeground(levelAttrs, levelFg);
+
+            SimpleAttributeSet messageAttrs = new SimpleAttributeSet();
+            StyleConstants.setForeground(messageAttrs, logPane.getForeground());
+
+            try
+            {
+                doc.insertString(doc.getLength(), formattedLevel, levelAttrs);
+                doc.insertString(doc.getLength(), ": " + message + "\n", messageAttrs);
+                logPane.setCaretPosition(doc.getLength());
+            }
+            catch (BadLocationException e)
+            {
+                e.printStackTrace();
+            }
+        });
+    }
+    private void trace(String message)
+    {
+        log(message, LogLevel.TRACE);
+    }
+    private void info(String message)
+    {
+        log(message, LogLevel.INFO);
+    }
+    private void warning(String message)
+    {
+        log(message, LogLevel.WARNING);
+    }
+    private void error(String message)
+    {
+        log(message, LogLevel.ERROR);
     }
 
     public static void main(String[] args)
