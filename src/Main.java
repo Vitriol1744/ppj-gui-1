@@ -15,11 +15,12 @@ class MainWindow extends JFrame
 {
     private JMenuBar menuBar;
     private JMenu menu;
-    private List menuItems;
     private JTabbedPane tabbedPane;
     private JTextPane logPane;
     private final JComboBox<DzialPracownikow> dzialCombo = new JComboBox<>();
     private final JComboBox<Pracownik> employeeCombo = new JComboBox<>();
+    private final DefaultListModel<DzialPracownikow> dzialListModel = new DefaultListModel<>();
+    private final JList<DzialPracownikow> dzialList = new JList<>(dzialListModel);
 
     enum LogLevel
     {
@@ -29,8 +30,7 @@ class MainWindow extends JFrame
         ERROR,
     };
 
-    public MainWindow()
-    {
+    public MainWindow() throws NotUniqueNameException {
         super("System Zarządzania Pracownikami");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(900, 620);
@@ -49,6 +49,7 @@ class MainWindow extends JFrame
         menuBar.add(menu);
 
         super.setJMenuBar(menuBar);
+        dzialList.setSelectedValue(DzialPracownikow.createDzial("Finance Department"), true);
 
         tabbedPane = new JTabbedPane();
         tabbedPane.addTab("Dzialy i Pracownicy", createDzialyPracownicyPanel());
@@ -77,9 +78,11 @@ class MainWindow extends JFrame
         JPanel root = new JPanel(new BorderLayout(8, 8));
         root.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        JPanel leftForms = new JPanel(new GridLayout(2, 1, 8, 8));
-        leftForms.add(createDzialFormPanel());
-        leftForms.add(createPracownikFormPanel());
+        JPanel leftForms = new JPanel(new BorderLayout(8, 8));
+        leftForms.setPreferredSize(new Dimension(340, 0));
+        leftForms.add(createDzialFormPanel(), BorderLayout.NORTH);
+        leftForms.add(createDzialListPanel(), BorderLayout.CENTER);
+        leftForms.add(createPracownikFormPanel(), BorderLayout.SOUTH);
 
         JPanel rightPanel = new JPanel(new BorderLayout(6, 6));
         rightPanel.setBorder(BorderFactory.createTitledBorder("Podglad Pracownikow"));
@@ -99,6 +102,27 @@ class MainWindow extends JFrame
         panel.add(new JLabel("Nazwa:"));
         panel.add(nameField);
         panel.add(createButton);
+        return panel;
+    }
+    private JPanel createDzialListPanel()
+    {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(BorderFactory.createTitledBorder("Dzialy"));
+        dzialList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
+        dzialList.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                          boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                DzialPracownikow d = (DzialPracownikow) value;
+                setText(d.getName() + " (" + d.getEmployees().size() + ")");
+                setBorder(BorderFactory.createEmptyBorder(3, 6, 3, 6));
+                return this;
+            }
+        });
+
+        panel.add(new JScrollPane(dzialList), BorderLayout.CENTER);
         return panel;
     }
     private JPanel createPracownikFormPanel() {
@@ -242,7 +266,14 @@ class MainWindow extends JFrame
     {
         // Create window on the EDT
         SwingUtilities.invokeLater(() -> {
-            MainWindow window = new MainWindow();
+            MainWindow window = null;
+
+            //FIXME(v1tr10l: Handle this exception in some more sane place
+            try {
+                window = new MainWindow();
+            } catch (NotUniqueNameException e) {
+                throw new RuntimeException(e);
+            }
             window.setVisible(true);
         });
     }
