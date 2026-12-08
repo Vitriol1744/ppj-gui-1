@@ -33,8 +33,15 @@ public class DzialPracownikow
     public String getName() {
         return nazwa;
     }
+
     public List<Pracownik> getEmployees()
     {
         return pracownicy;
+    }
+    public boolean addEmployee(Pracownik employee){
+        if (pracownicy.contains(employee)) return false;
+
+        pracownicy.add(employee);
+        return true;
     }
 }

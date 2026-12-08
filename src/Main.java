@@ -2,9 +2,11 @@ import com.sun.tools.javac.Main;
 
 import java.awt.*;
 import java.io.*;
+import java.util.Date;
 import java.util.Locale;
 import java.util.function.Function;
 import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
@@ -21,6 +23,12 @@ class MainWindow extends JFrame
     private final JComboBox<Pracownik> employeeCombo = new JComboBox<>();
     private final DefaultListModel<DzialPracownikow> dzialListModel = new DefaultListModel<>();
     private final JList<DzialPracownikow> dzialList = new JList<>(dzialListModel);
+    private final DefaultTableModel employeeTableModel =
+            new DefaultTableModel(new String[]{"ID", "Imie", "Nazwisko", "Rola"}, 0) {
+                @Override public boolean isCellEditable(int row, int col) { return false; }
+            };
+    private final JTable employeeTable = new JTable(employeeTableModel);
+    private JPanel rightPanel;   // a field, so the title can change later
 
     enum LogLevel
     {
@@ -49,7 +57,6 @@ class MainWindow extends JFrame
         menuBar.add(menu);
 
         super.setJMenuBar(menuBar);
-        dzialList.setSelectedValue(DzialPracownikow.createDzial("Finance Department"), true);
 
         tabbedPane = new JTabbedPane();
         tabbedPane.addTab("Dzialy i Pracownicy", createDzialyPracownicyPanel());
@@ -84,8 +91,9 @@ class MainWindow extends JFrame
         leftForms.add(createDzialListPanel(), BorderLayout.CENTER);
         leftForms.add(createPracownikFormPanel(), BorderLayout.SOUTH);
 
-        JPanel rightPanel = new JPanel(new BorderLayout(6, 6));
+        rightPanel = new JPanel(new BorderLayout(6, 6));
         rightPanel.setBorder(BorderFactory.createTitledBorder("Podglad Pracownikow"));
+        rightPanel.add(new JScrollPane(employeeTable), BorderLayout.CENTER);
         rightPanel.add(createInspectionActionsPanel(), BorderLayout.SOUTH);
 
         root.add(leftForms, BorderLayout.WEST);
@@ -123,12 +131,17 @@ class MainWindow extends JFrame
                 return this;
             }
         });
+        dzialList.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting())
+                refreshEmployeeTable();
+        });
 
         panel.add(new JScrollPane(dzialList), BorderLayout.CENTER);
         return panel;
     }
     private JPanel createPracownikFormPanel() {
-        JPanel panel = new JPanel(new GridLayout(4, 2, 6, 6));
+        //TODO(v1tr10l7): this code gets messy quickly, move out some of the stuff to seperate classes deriving from JPanel, so they handle all the ui logic etc
+        JPanel panel = new JPanel(new GridLayout(0, 2, 6, 6));
         panel.setBorder(BorderFactory.createTitledBorder("Nowy Pracownik"));
 
         JTextField nameField = new JTextField();
@@ -151,6 +164,8 @@ class MainWindow extends JFrame
         panel.add(dzialCombo);
         panel.add(new JLabel(""));
         panel.add(createButton);
+
+        createButton.addActionListener(e -> createEmployee(nameField.getText().trim(), lastnameField.getText().trim(), (String) rolaCombo.getSelectedItem(), extraField.getText().trim(), (DzialPracownikow) dzialCombo.getSelectedItem()));
         return panel;
     }
     private JPanel createInspectionActionsPanel() {
@@ -160,6 +175,7 @@ class MainWindow extends JFrame
         JButton sortButton = new JButton("Sortuj (compareTo)");
         JButton inDepartmentButton = new JButton("W wybranym dziale");
         JButton tasksButton = new JButton("Zadania pracownika");
+        everyoneButton.addActionListener(e -> dzialList.clearSelection());
 
         panel.add(everyoneButton);
         panel.add(sortButton);
@@ -202,6 +218,41 @@ class MainWindow extends JFrame
         }
 
     }
+    private void createEmployee(String name, String lastname, String role, String extra, DzialPracownikow dzial)
+    {
+        if (name.isEmpty())
+            error("createEmployee => name cannot be empty");
+        if (lastname.isEmpty())
+            error("createEmployee => lastname cannot be empty");
+
+        trace("Creating new employee => " + name + " " + lastname);
+
+        Pracownik employee = null;
+        try {
+
+            employee = switch (role)
+            {
+                //TODO(v1tr10l7): Create with actual date
+                case "Trener" -> new Trener(name, lastname, new Date(), dzial, extra);
+                case "Manager" -> new Manager(name, lastname, new Date(), dzial, extra, "");
+                case "Recepcjonista" -> new Recepcjonista(name, lastname, new Date(), dzial, extra, "");
+
+                default -> {
+                    throw new IllegalArgumentException("Invalid role selected");
+                }
+            };
+        } catch (Exception e) {
+            error(e.getMessage());
+        }
+
+        if (employee == null)
+            throw new NullPointerException("employee is null");
+        dzial.addEmployee(employee);
+        refreshDepartments();
+        dzialList.setSelectedValue(dzial, true);
+        info("Created new employee => " + name + " " + lastname);
+    }
+
     private void refreshDepartments()
     {
         DzialPracownikow selected = dzialList.getSelectedValue();
@@ -216,6 +267,31 @@ class MainWindow extends JFrame
 
         if (selected != null)
             dzialList.setSelectedValue(selected, false);
+
+        if (selected != null)
+            dzialList.setSelectedValue(selected, false);
+        refreshEmployeeTable();   // NEW
+    }
+    private void refreshEmployeeTable()
+    {
+        DzialPracownikow dept = dzialList.getSelectedValue();
+        employeeTableModel.setRowCount(0);
+
+        if (dept == null) {
+            rightPanel.setBorder(BorderFactory.createTitledBorder("Wybierz dzial"));
+            return;
+        }
+
+        for (Pracownik p : dept.getEmployees()) {
+            employeeTableModel.addRow(new Object[]{
+                    p.getID(),
+                    p.getName(),
+                    p.getLastname(),
+                    p.getClass().getSimpleName()
+            });
+        }
+        rightPanel.setBorder(BorderFactory.createTitledBorder(
+                "Pracownicy dzialu: " + dept.getName() + " (" + dept.getEmployees().size() + ")"));
     }
 
     //TODO(v1tr10l7): Move logging to seperate singleton class

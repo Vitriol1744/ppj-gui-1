@@ -2,6 +2,7 @@ import java.util.Date;
 
 public abstract class Pracownik implements Comparable<Pracownik>
 {
+    private String id;
     private String imie;
     private String nazwisko;
     private Date data_urodzenia;
@@ -17,6 +18,19 @@ public abstract class Pracownik implements Comparable<Pracownik>
         this.data_urodzenia = data_urodzenia;
         this.dzial = dzial;
         this.czyZdrowy = true;
+    }
+
+    public String getID()
+    {
+        return id;
+    }
+    public String getName()
+    {
+        return imie;
+    }
+    public String getLastname()
+    {
+        return nazwisko;
     }
 
     public boolean isCzyZdrowy() {
