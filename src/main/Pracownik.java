@@ -1,3 +1,5 @@
+package main;
+
 import java.util.Date;
 
 public abstract class Pracownik implements Comparable<Pracownik>

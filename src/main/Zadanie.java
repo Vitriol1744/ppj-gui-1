@@ -1,5 +1,6 @@
+package main;
+
 import java.time.LocalDateTime;
-import java.util.Date;
 
 public class Zadanie extends Thread
 {
@@ -59,7 +60,7 @@ public class Zadanie extends Thread
     public void run()
     {
         if (!zatwierdzone) {
-            System.out.println("Zadanie \"" + nazwa + "\" nie jest zatwierdzone - pominięto.");
+            System.out.println("main.Zadanie \"" + nazwa + "\" nie jest zatwierdzone - pominięto.");
             return;
         }
 
@@ -77,7 +78,7 @@ public class Zadanie extends Thread
                 System.out.println("[" + nazwa + "] Trwa wykonywanie... " + sekunda + "/" + czasWykonania + "s");
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                System.out.println("Zadanie \"" + nazwa + "\" zostało przerwane.");
+                System.out.println("main.Zadanie \"" + nazwa + "\" zostało przerwane.");
                 return;
             }
         }
